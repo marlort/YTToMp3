@@ -1,0 +1,131 @@
+"""Functional UI tests for URL input rules and button states."""
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+
+from config.settings import Settings
+from core.models import ItemStatus
+from ui.main_window import MainWindow
+
+VALID_1 = "https://www.youtube.com/watch?v=aaaaaaaaaaa"
+VALID_2 = "https://www.youtube.com/watch?v=bbbbbbbbbbb"
+VALID_3 = "https://www.youtube.com/watch?v=ccccccccccc"
+
+
+def make_window(qtbot, tmp_path) -> MainWindow:
+    settings = Settings(
+        output_dir=str(tmp_path / "output"),
+        history_path=str(tmp_path / "history.json"),
+    )
+    window = MainWindow(settings)
+    qtbot.addWidget(window)
+    return window
+
+
+def type_url(qtbot, window, text: str, row_index: int = 0):
+    row = window.url_panel._rows[row_index]
+    row.edit.setText(text)
+    qtbot.wait(450)
+
+
+def wait_count(qtbot, window, count: int) -> None:
+    qtbot.waitUntil(lambda: window.queue.count() == count, timeout=5000)
+
+
+def test_two_column_workspace_layout(qtbot, tmp_path):
+    window = make_window(qtbot, tmp_path)
+    assert window.main_splitter.orientation() == Qt.Horizontal
+    assert window.main_splitter.count() == 2
+    assert window.single_button.objectName() == "primary"
+    assert window.all_button.objectName() == "success"
+    assert not window.single_button.isEnabled()
+
+
+def test_single_url_enables_both_download_buttons(qtbot, tmp_path):
+    window = make_window(qtbot, tmp_path)
+    assert not window.single_button.isEnabled()
+    assert not window.all_button.isEnabled()
+
+    type_url(qtbot, window, VALID_1)
+    wait_count(qtbot, window, 1)
+
+    assert window.single_button.isEnabled()
+    assert window.all_button.isEnabled()
+
+
+def test_multiple_urls_disable_single_button(qtbot, tmp_path):
+    window = make_window(qtbot, tmp_path)
+    type_url(qtbot, window, VALID_1)
+    wait_count(qtbot, window, 1)
+    window.url_panel.add_button.click()
+
+    type_url(qtbot, window, VALID_2, row_index=1)
+    wait_count(qtbot, window, 2)
+
+    assert not window.single_button.isEnabled()
+    assert window.all_button.isEnabled()
+
+
+def test_invalid_duplicate_and_empty_urls(qtbot, tmp_path):
+    window = make_window(qtbot, tmp_path)
+
+    type_url(qtbot, window, "not a url")
+    assert window.queue.count() == 0
+    assert "ไม่ถูกต้อง" in window.notice_label.text()
+
+    type_url(qtbot, window, VALID_1)
+    wait_count(qtbot, window, 1)
+    window.url_panel.add_button.click()
+    type_url(qtbot, window, "https://youtu.be/aaaaaaaaaaa", row_index=1)
+    assert window.queue.count() == 1
+    assert "ซ้ำ" in window.notice_label.text()
+
+    window.url_panel._rows[1].edit.clear()
+    qtbot.wait(450)
+    window.url_panel._rows[0].edit.clear()
+    qtbot.wait(450)
+    assert window.queue.count() == 0
+    assert not window.single_button.isEnabled()
+    assert not window.all_button.isEnabled()
+
+
+def test_completed_item_clears_url_and_queue_but_keeps_history(qtbot, tmp_path):
+    window = make_window(qtbot, tmp_path)
+    type_url(qtbot, window, VALID_1)
+    wait_count(qtbot, window, 1)
+    item_id = window.queue.items()[0].id
+    window._batch_ids = [item_id]
+
+    mp3 = tmp_path / "output" / "song.mp3"
+    mp3.parent.mkdir(parents=True, exist_ok=True)
+    mp3.write_bytes(b"fake mp3")
+
+    window._on_item_finished(item_id, str(mp3), 9, "Song", 120.0, "")
+
+    assert window.queue.count() == 0
+    assert window.url_panel.row_count == 1
+    assert window.url_panel._rows[0].edit.text() == ""
+    history = window.history.load()
+    assert len(history) == 1
+    assert history[0]["status"] == "Completed"
+    assert "1 / 1" in window.queue_panel.overall_label.text()
+
+
+def test_queue_order_and_cancel_status(qtbot, tmp_path):
+    window = make_window(qtbot, tmp_path)
+    for index, url in enumerate([VALID_1, VALID_2, VALID_3]):
+        if index:
+            window.url_panel.add_button.click()
+        type_url(qtbot, window, url, row_index=index)
+    wait_count(qtbot, window, 3)
+    assert [item.url for item in window.queue.items()] == [VALID_1, VALID_2, VALID_3]
+
+    first_id = window.queue.items()[0].id
+    card = window.queue_panel._cards[first_id]
+    card.cancel_button.click()
+    assert window.queue.get(first_id).status == ItemStatus.CANCELLED
+
+    window.url_panel.clear_button.click()
+    qtbot.wait(200)
+    assert window.queue.count() == 0
+    assert window.url_panel.row_count == 1
