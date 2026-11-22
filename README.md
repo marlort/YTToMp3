@@ -3,7 +3,7 @@
 [![Download Windows .exe](https://img.shields.io/badge/Download-Windows%20.exe-2f7cf6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/marlort/YTToMp3/releases/latest/download/YouTubeAudioBatchDownloader.exe)
 
 <a href="https://github.com/marlort/YTToMp3/releases/latest/download/YouTubeAudioBatchDownloader.exe">
-  <img src="https://img.shields.io/badge/%E0%B8%94%E0%B8%B2%E0%B8%A7%E0%B8%99%E0%B9%8C%E0%B8%AB%E0%B8%A5%E0%B8%94-EXE-%E0%B8%AA%E0%B8%B3%E0%B8%AB%E0%B8%A3%E0%B8%B1%E0%B8%9A%20Windows-00d2a8?style=for-the-badge" alt="ดาวน์โหลด YTToMp3">
+  <img src="https://img.shields.io/badge/%E0%B8%94%E0%B8%B2%E0%B8%A7%E0%B8%99%E0%B9%8C%E0%B8%AB%E0%B8%A5%E0%B8%94-EXE--%E0%B8%AA%E0%B8%B3%E0%B8%AB%E0%B8%A3%E0%B8%B1%E0%B8%9A%20Windows-00d2a8?style=for-the-badge" alt="ดาวน์โหลด YTToMp3">
 </a>
 
 **YTToMp3** คือโปรแกรม Desktop สำหรับ Windows ที่รับลิงก์ YouTube หลายรายการ แล้วดาวน์โหลดเฉพาะ **เสียง** ออกมาเป็นไฟล์ **MP3** พร้อมระบบจัดการคิว ความคืบหน้าแบบ Real-time ประวัติการดาวน์โหลด และหน้าตา Dark Mode แบบแบ่งซ้าย–ขวา
