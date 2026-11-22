@@ -214,7 +214,7 @@ Log อยู่ที่ `logs/download.log` (rotate 2 MB × 3)
 python -m pytest -q
 ```
 
-ผลล่าสุด: **21 passed** (Qt headless `offscreen`)
+ผลล่าสุด: **25 passed** (Qt headless `offscreen`)
 
 ครอบคลุม: validation, กันลิงก์ซ้ำ, ลำดับคิว, ปุ่ม Single/All, ยกเลิก, layout 2 คอลัมน์,  
 การลบ URL/คิวหลังดาวน์โหลดสำเร็จแต่ยังเก็บ History, worker แบบ sequential,  

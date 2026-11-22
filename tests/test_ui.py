@@ -1,6 +1,8 @@
 """Functional UI tests for URL input rules and button states."""
 from __future__ import annotations
 
+import time
+
 from PySide6.QtCore import Qt
 
 from config.settings import Settings
@@ -30,6 +32,79 @@ def type_url(qtbot, window, text: str, row_index: int = 0):
 
 def wait_count(qtbot, window, count: int) -> None:
     qtbot.waitUntil(lambda: window.queue.count() == count, timeout=5000)
+
+
+def _install_blocking_worker(monkeypatch) -> None:
+    """Worker that stays busy until cancellation, to reproduce the stuck-link bug."""
+    import ui.main_window as mw
+
+    class BlockingDownloader:
+        def download(self, item, cancel_event=None, on_progress=None, on_status=None):
+            if on_status:
+                on_status("FETCHING")
+            while cancel_event is not None and not cancel_event.is_set():
+                time.sleep(0.01)
+            from core.downloader import DownloadFailure
+
+            raise DownloadFailure("CANCELLED")
+
+    class BlockingWorker(mw.DownloadWorker):
+        def __init__(self, items, settings, ffmpeg_path=""):
+            super().__init__(
+                items,
+                settings,
+                ffmpeg_path,
+                downloader_factory=lambda: BlockingDownloader(),
+            )
+
+    monkeypatch.setattr(mw, "DownloadWorker", BlockingWorker)
+
+
+def test_cancel_all_unlocks_links_immediately(qtbot, tmp_path, monkeypatch):
+    _install_blocking_worker(monkeypatch)
+    window = make_window(qtbot, tmp_path)
+    type_url(qtbot, window, VALID_1)
+    wait_count(qtbot, window, 1)
+
+    window.start_download(single=True)
+    assert window.url_panel._locked
+    assert not window.url_panel.clear_button.isEnabled()
+
+    window.cancel_all()
+
+    assert not window.url_panel._locked
+    assert window.url_panel.clear_button.isEnabled()
+    assert window.url_panel._rows[0].remove.isEnabled()
+    assert not window.url_panel._rows[0].edit.isReadOnly()
+
+    window.url_panel.clear_all()
+    assert window.url_panel.row_count == 1
+    assert window.url_panel._rows[0].edit.text() == ""
+    assert window.queue.count() == 0
+
+    qtbot.waitUntil(lambda: window._worker is None, timeout=5000)
+    assert not window.url_panel._locked
+
+
+def test_cancel_single_item_unlocks_links_immediately(qtbot, tmp_path, monkeypatch):
+    _install_blocking_worker(monkeypatch)
+    window = make_window(qtbot, tmp_path)
+    type_url(qtbot, window, VALID_1)
+    wait_count(qtbot, window, 1)
+    item_id = window.queue.items()[0].id
+
+    window.start_download(single=True)
+    assert window.url_panel._locked
+
+    window.cancel_item(item_id)
+
+    assert not window.url_panel._locked
+    window.url_panel._rows[0].remove.click()
+    assert window.url_panel._rows[0].edit.text() == ""
+    assert window.queue.count() == 0
+
+    qtbot.waitUntil(lambda: window._worker is None, timeout=5000)
+    assert not window.url_panel._locked
 
 
 def test_two_column_workspace_layout(qtbot, tmp_path):

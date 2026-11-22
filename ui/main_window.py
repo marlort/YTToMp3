@@ -54,6 +54,7 @@ class MainWindow(QMainWindow):
         self._worker: DownloadWorker | None = None
         self._batch_ids: list[str] = []
         self._terminal_seen: set[str] = set()
+        self._cancelling = False
 
         self._build_ui()
         self._build_tray()
@@ -225,20 +226,25 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _update_actions(self) -> None:
-        busy = self._worker is not None and self._worker.isRunning()
+        worker_running = self._worker is not None and self._worker.isRunning()
         count = self.queue.count()
         ffmpeg_ok = bool(self.ffmpeg_path)
-        self.single_button.setEnabled(count == 1 and not busy and ffmpeg_ok)
-        self.all_button.setEnabled(count >= 1 and not busy and ffmpeg_ok)
-        self.url_panel.set_locked(busy)
-        self.queue_panel.pause_button.setEnabled(busy)
-        self.queue_panel.cancel_all_button.setEnabled(busy)
+        # Starting a second batch while one is still winding down is unsafe.
+        self.single_button.setEnabled(count == 1 and not worker_running and ffmpeg_ok)
+        self.all_button.setEnabled(count >= 1 and not worker_running and ffmpeg_ok)
+        # Once the user cancels, links must be editable/deletable immediately,
+        # even if the worker thread needs a moment to unwind.
+        self.url_panel.set_locked(worker_running and not self._cancelling)
+        self.queue_panel.pause_button.setEnabled(worker_running)
+        self.queue_panel.cancel_all_button.setEnabled(worker_running)
 
     # ------------------------------------------------------------------
     # download control
     def start_download(self, single: bool) -> None:
         if self._worker is not None and self._worker.isRunning():
+            self._notify("กำลังยกเลิกงานก่อนหน้า กรุณารอสักครู่แล้วลองใหม่", "warning")
             return
+        self._cancelling = False
         items = self.queue.items()
         if single:
             if len(items) != 1:
@@ -290,23 +296,33 @@ class MainWindow(QMainWindow):
     @Slot(str)
     def cancel_item(self, item_id: str) -> None:
         if self._worker and self._worker.isRunning():
+            self._cancelling = True
             self._worker.cancel_item(item_id)
-            self._notify("ส่งสัญญาณยกเลิกรายการแล้ว", "warning")
+            # Release the input panel right away so the user can remove or
+            # clear this link without waiting for the thread to unwind.
+            self._update_actions()
+            self._notify("ยกเลิกรายการแล้ว · สามารถลบหรือล้างลิงก์ได้ทันที", "warning")
         else:
             item = self.queue.get(item_id)
             if item:
                 self.queue.update(item.id, status=ItemStatus.CANCELLED)
-                self._notify("ยกเลิกรายการแล้ว", "warning")
+            self._cancelling = False
+            self._update_actions()
+            self._notify("ยกเลิกรายการแล้ว", "warning")
 
     @Slot()
     def cancel_all(self) -> None:
         if self._worker and self._worker.isRunning():
+            self._cancelling = True
             self._worker.cancel_all()
-            self._notify("กำลังยกเลิกทุกรายการ...", "warning")
+            self._update_actions()
+            self._notify("กำลังยกเลิกทุกรายการ · สามารถลบหรือล้างลิงก์ได้ทันที", "warning")
         else:
             for item in self.queue.items():
                 if not item.is_terminal:
                     self.queue.update(item.id, status=ItemStatus.CANCELLED)
+            self._cancelling = False
+            self._update_actions()
             self._notify("ยกเลิกทุกรายการแล้ว", "warning")
 
     @Slot(bool)
@@ -384,7 +400,7 @@ class MainWindow(QMainWindow):
 
     @Slot(str)
     def _on_item_cancelled(self, item_id: str) -> None:
-        self.queue.update(item_id, status=ItemStatus.CANCELLED, finished_at=__import__("time").time())
+        self.queue.update(item_id, status=ItemStatus.CANCELLED, finished_at=time.time())
         item = self.queue.get(item_id)
         if item:
             self.history.add(item)
@@ -412,9 +428,13 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def _on_worker_finished(self) -> None:
+        finished_worker = self.sender()
+        if finished_worker is not None and finished_worker is not self._worker:
+            return  # ignore a stale worker that has already been replaced
         self.queue_panel.set_busy(False)
         self.queue_panel.set_paused(False)
         self._worker = None
+        self._cancelling = False
         self._update_actions()
 
     @Slot(bool, str)

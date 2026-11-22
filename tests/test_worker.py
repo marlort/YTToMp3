@@ -68,3 +68,39 @@ def test_worker_cancels_target_item(qtbot, tmp_path):
 
     assert cancelled == [items[0].id]
     assert finished == [items[1].id, items[2].id]
+
+
+def test_cancel_while_paused_does_not_hang_worker(qtbot, tmp_path):
+    """Cancelling an item that is waiting behind the pause gate must unwind."""
+    settings = Settings(output_dir=str(tmp_path / "out"))
+    items = make_items()[:2]
+    cancelled: list[str] = []
+    worker = DownloadWorker(items, settings, downloader_factory=lambda: FakeDownloader(tmp_path))
+    worker.sig_item_cancelled.connect(cancelled.append)
+    worker.finished.connect(worker.deleteLater)
+    worker.set_paused(True)
+    worker.start()
+    worker.cancel_item(items[0].id)
+    worker.cancel_item(items[1].id)
+
+    with qtbot.waitSignal(worker.sig_batch_done, timeout=5000):
+        pass
+
+    assert set(cancelled) == {item.id for item in items}
+
+
+def test_cancel_all_while_paused_finishes(qtbot, tmp_path):
+    settings = Settings(output_dir=str(tmp_path / "out"))
+    items = make_items()
+    cancelled: list[str] = []
+    worker = DownloadWorker(items, settings, downloader_factory=lambda: FakeDownloader(tmp_path))
+    worker.sig_item_cancelled.connect(cancelled.append)
+    worker.finished.connect(worker.deleteLater)
+    worker.set_paused(True)
+    worker.start()
+    worker.cancel_all()
+
+    with qtbot.waitSignal(worker.sig_batch_done, timeout=5000):
+        pass
+
+    assert set(cancelled) == {item.id for item in items}

@@ -59,7 +59,9 @@ class DownloadWorker(QThread):
         self._cancel_all.set()
         for event in self._item_events.values():
             event.set()
+        # A pause gate must never keep the worker alive after a cancel.
         self._paused.clear()
+        self.requestInterruption()
         self.sig_pause_state.emit(False, "กำลังยกเลิกทั้งหมด...")
 
     def set_paused(self, paused: bool) -> None:
@@ -80,7 +82,7 @@ class DownloadWorker(QThread):
         try:
             downloader = self.downloader_factory()
             for index, item in enumerate(self.items, start=1):
-                if self._cancel_all.is_set():
+                if self._cancel_all.is_set() or self.isInterruptionRequested():
                     self._mark_cancelled(item)
                     continue
                 event = self._item_events[item.id]
@@ -88,10 +90,17 @@ class DownloadWorker(QThread):
                     self._mark_cancelled(item)
                     continue
 
+                # Check the per-item cancel flag *inside* the pause gate too.
+                # Otherwise cancelling while paused leaves this loop spinning
+                # forever and the GUI stays locked until the app is restarted.
                 while self._paused.is_set() and not self._cancel_all.is_set():
-                    if self.isInterruptionRequested():
+                    if self.isInterruptionRequested() or event.is_set():
                         break
                     self.msleep(80)
+
+                if self._cancel_all.is_set() or event.is_set():
+                    self._mark_cancelled(item)
+                    continue
 
                 logger.info("Downloading [%d/%d] %s", index, total, item.url)
                 self.sig_item_started.emit(item.id)
