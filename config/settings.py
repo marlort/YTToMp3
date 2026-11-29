@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-APP_NAME = "YouTube Audio Batch Downloader"
+APP_NAME = "YouTube Audio Downloader"
 
 VALID_QUALITIES = (128, 192, 256, 320)
 DEFAULT_QUALITY = 192

@@ -1,4 +1,4 @@
-"""Entry point for YouTube Audio Batch Downloader."""
+"""Entry point for YouTube Audio Downloader."""
 from __future__ import annotations
 
 import sys
@@ -33,7 +33,7 @@ def main() -> int:
     logger = setup_logger()
     logger.info("Application starting")
     app = QApplication(sys.argv)
-    app.setApplicationName("YouTube Audio Batch Downloader")
+    app.setApplicationName("YouTube Audio Downloader")
     app.setOrganizationName("LocalTools")
     load_stylesheet(app)
 

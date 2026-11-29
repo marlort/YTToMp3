@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 
+from PySide6 import QtWidgets
 from PySide6.QtCore import Qt
 
 from config.settings import Settings
@@ -105,6 +106,16 @@ def test_cancel_single_item_unlocks_links_immediately(qtbot, tmp_path, monkeypat
 
     qtbot.waitUntil(lambda: window._worker is None, timeout=5000)
     assert not window.url_panel._locked
+
+
+def test_app_name_displayed_in_window_header_and_tray(qtbot, tmp_path):
+    window = make_window(qtbot, tmp_path)
+    assert window.windowTitle() == "YouTube Audio Downloader"
+    assert any(
+        label.text() == "YouTube Audio Downloader"
+        for label in window.findChildren(QtWidgets.QLabel)
+    )
+    assert window.tray.toolTip() == "YouTube Audio Downloader"
 
 
 def test_two_column_workspace_layout(qtbot, tmp_path):

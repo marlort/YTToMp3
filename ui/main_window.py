@@ -41,7 +41,7 @@ class MainWindow(QMainWindow):
     def __init__(self, settings: Settings | None = None, parent=None) -> None:
         super().__init__(parent)
         self.settings = settings or Settings.load()
-        self.setWindowTitle("YouTube Audio Batch Downloader")
+        self.setWindowTitle("YouTube Audio Downloader")
         self.setMinimumSize(1080, 700)
         self.resize(1280, 820)
 
@@ -85,7 +85,7 @@ class MainWindow(QMainWindow):
         icon_label.setPixmap(make_app_icon(52))
         header_layout.addWidget(icon_label)
         titles = QVBoxLayout()
-        title = QLabel("YouTube Audio Batch Downloader")
+        title = QLabel("YouTube Audio Downloader")
         title.setObjectName("appTitle")
         subtitle = QLabel("ดาวน์โหลดเสียงเป็น MP3 แบบหลายรายการ · รองรับเฉพาะเนื้อหาที่อนุญาต")
         subtitle.setObjectName("appSubtitle")
@@ -183,7 +183,7 @@ class MainWindow(QMainWindow):
 
     def _build_tray(self) -> None:
         self.tray = QSystemTrayIcon(self.app_icon, self)
-        self.tray.setToolTip("YouTube Audio Batch Downloader")
+        self.tray.setToolTip("YouTube Audio Downloader")
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray.show()
 

@@ -1,11 +1,43 @@
-"""Programmatically drawn application icons (no external assets required)."""
+"""Application icon: loads the real .ico asset with a drawn fallback."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QPointF
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen, QPixmap
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPen, QPixmap
+
+
+def icon_path() -> Path:
+    """Resolve the icon file from source or a PyInstaller bundle."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+    return base / "assets" / "app_icon.ico"
 
 
 def make_app_icon(size: int = 128) -> QPixmap:
+    """Return the app icon at *size*, sourced from assets/app_icon.ico."""
+    source = icon_path()
+    if source.is_file():
+        image = QImage(str(source))
+        if not image.isNull():
+            canvas = QPixmap(size, size)
+            canvas.fill(Qt.transparent)
+            scaled = QPixmap.fromImage(image).scaled(
+                size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation
+            )
+            painter = QPainter(canvas)
+            painter.drawPixmap(
+                (size - scaled.width()) // 2,
+                (size - scaled.height()) // 2,
+                scaled,
+            )
+            painter.end()
+            return canvas
+    return _draw_fallback(size)
+
+
+def _draw_fallback(size: int) -> QPixmap:
+    """Original generated icon, used only when the asset is missing."""
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.transparent)
     painter = QPainter(pixmap)

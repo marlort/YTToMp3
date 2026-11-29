@@ -1,4 +1,4 @@
-/* Dark theme - YouTube Audio Batch Downloader */
+/* Dark theme - YouTube Audio Downloader */
 QWidget {
     background: #10131b;
     color: #e8ebf5;

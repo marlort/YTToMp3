@@ -10,6 +10,7 @@ python -m PyInstaller ^
   --name "YouTubeAudioBatchDownloader" ^
   --icon assets/app_icon.ico ^
   --add-data "styles/dark_theme.qss;styles" ^
+  --add-data "assets/app_icon.ico;assets" ^
   --hidden-import yt_dlp.extractor.youtube ^
   --hidden-import PySide6.QtNetwork ^
   --exclude-module PySide6.QtWebEngineCore ^
