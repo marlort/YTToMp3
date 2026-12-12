@@ -24,7 +24,7 @@ from qfluentwidgets import (
 )
 
 from core.queue_manager import QueueManager
-from ui.theme import MUTED
+from ui.theme import MUTED, MUTED_LIGHT
 from utils.validators import validate_url
 
 MAX_URL_ROWS = 50
@@ -61,7 +61,7 @@ class UrlInputPanel(CardWidget):
         header.addWidget(title)
         header.addStretch()
         self.count_label = CaptionLabel("0 / 50")
-        self.count_label.setTextColor(MUTED, MUTED)
+        self.count_label.setTextColor(MUTED_LIGHT, MUTED)
         header.addWidget(self.count_label)
         layout.addLayout(header)
 
@@ -95,7 +95,7 @@ class UrlInputPanel(CardWidget):
         hint = CaptionLabel(
             "วางลิงก์แล้วระบบจะตรวจสอบและเพิ่มลงคิวอัตโนมัติ (รองรับสูงสุด 50 รายการ)"
         )
-        hint.setTextColor(MUTED, MUTED)
+        hint.setTextColor(MUTED_LIGHT, MUTED)
         hint.setWordWrap(True)
         layout.addWidget(hint)
 
@@ -130,7 +130,7 @@ class UrlInputPanel(CardWidget):
         row_layout.setSpacing(8)
 
         number = CaptionLabel(f"{index:02d}")
-        number.setTextColor(MUTED, MUTED)
+        number.setTextColor(MUTED_LIGHT, MUTED)
         number.setFixedWidth(26)
         edit = LineEdit()
         edit.setPlaceholderText("https://www.youtube.com/watch?v=...")

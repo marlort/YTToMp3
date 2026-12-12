@@ -57,11 +57,13 @@ class Settings:
     max_concurrent: int = 1  # sequential by default
     history_path: str = field(default_factory=lambda: str(default_history_path()))
     last_output_file: str = ""
+    theme: str = "dark"
 
     def __post_init__(self) -> None:
         self.quality = self.normalize_quality(self.quality)
         self.max_concurrent = 1  # engine currently guarantees sequential downloads
         self.output_format = "mp3"
+        self.theme = "light" if str(self.theme).strip().lower() == "light" else "dark"
 
     @staticmethod
     def normalize_quality(value: Any) -> int:

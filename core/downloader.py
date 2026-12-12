@@ -202,6 +202,7 @@ class YouTubeDownloader:
         cancel_event: threading.Event | None = None,
         on_progress: Callable[[float, float, int, int], None] | None = None,
         on_status: Callable[[str], None] | None = None,
+        on_info: Callable[[MediaInfo], None] | None = None,
     ) -> DownloadResult:
         """Fetch info, download best audio, convert to MP3. Returns result."""
         try:
@@ -211,6 +212,8 @@ class YouTubeDownloader:
             info = self.fetch_info(item.url)
             if cancel_event and cancel_event.is_set():
                 raise DownloadFailure("การดาวน์โหลดถูกยกเลิก")
+            if on_info:
+                on_info(info)
 
             output = Path(self.settings.output_dir)
             token = uuid.uuid4().hex

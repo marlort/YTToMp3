@@ -14,10 +14,12 @@ class FakeDownloader:
         self.folder = folder
         self.calls: list[str] = []
 
-    def download(self, item, cancel_event=None, on_progress=None, on_status=None):
+    def download(self, item, cancel_event=None, on_progress=None, on_status=None, on_info=None):
         self.calls.append(item.url)
         if on_status:
             on_status("FETCHING")
+        if on_info:
+            on_info(MediaInfo("Fake", 1.0, "", item.url))
         if on_progress:
             on_progress(50.0, 1000.0, 500, 1000)
         if cancel_event and cancel_event.is_set():
@@ -51,6 +53,21 @@ def test_worker_processes_items_in_order(qtbot, tmp_path):
     worker.wait(5000)
 
     assert finished == [item.id for item in items]
+
+
+def test_worker_emits_metadata_before_finishing(qtbot, tmp_path):
+    settings = Settings(output_dir=str(tmp_path / "out"))
+    items = make_items()[:1]
+    meta: list[tuple] = []
+    worker = DownloadWorker(items, settings, downloader_factory=lambda: FakeDownloader(tmp_path))
+    worker.sig_item_meta.connect(lambda *args: meta.append(args))
+    worker.finished.connect(worker.deleteLater)
+
+    with qtbot.waitSignal(worker.sig_batch_done, timeout=10000):
+        worker.start()
+    worker.wait(5000)
+
+    assert meta == [(items[0].id, "Fake", 1.0, "")]
 
 
 def test_worker_cancels_target_item(qtbot, tmp_path):

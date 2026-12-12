@@ -10,3 +10,4 @@ logs/*.py
 logs/*.png
 logs/*.json
 output/*.mp3
+output/.download_tmp/

@@ -23,10 +23,10 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("YouTube Audio Downloader")
     app.setOrganizationName("LocalTools")
-    apply_theme(app)
 
     try:
         settings = Settings.load()
+        apply_theme(app, settings.theme)
         window = MainWindow(settings)
         window.show()
     except Exception as exc:  # noqa: BLE001 - startup boundary

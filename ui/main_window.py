@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QUrl, Qt, Slot
+from PySide6.QtCore import QSize, QUrl, Qt, Slot
 from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -28,6 +28,7 @@ from qfluentwidgets import (
     SubtitleLabel,
     TabWidget,
     TitleLabel,
+    TransparentToolButton,
 )
 
 from config.settings import Settings
@@ -39,7 +40,7 @@ from ui.download_queue import DownloadQueuePanel
 from ui.history_panel import HistoryPanel
 from ui.icons import make_app_icon
 from ui.settings_dialog import SettingsDialog
-from ui.theme import DANGER, MUTED, SUCCESS, apply_theme
+from ui.theme import MUTED, MUTED_LIGHT, apply_theme, current_theme
 from ui.url_input import UrlInputPanel
 from utils.logger import get_logger
 from workers.download_worker import DownloadWorker
@@ -47,17 +48,24 @@ from workers.download_worker import DownloadWorker
 logger = get_logger()
 
 _NOTICE_STYLES = {
-    "info": ("#9ccfff", "#19232f", "#2b4a6b"),
-    "warning": ("#f2d07a", "#2a2318", "#5b4a24"),
-    "error": ("#ffb3b3", "#2c1c1e", "#6b2b2f"),
+    "dark": {
+        "info": ("#9ccfff", "#19232f", "#2b4a6b"),
+        "warning": ("#f2d07a", "#2a2318", "#5b4a24"),
+        "error": ("#ffb3b3", "#2c1c1e", "#6b2b2f"),
+    },
+    "light": {
+        "info": ("#0b5cab", "#e8f2fd", "#b6d5f2"),
+        "warning": ("#7a5a00", "#fdf6e3", "#e8d69a"),
+        "error": ("#8c1d18", "#fdecec", "#f2b8b5"),
+    },
 }
 
 
 class MainWindow(QMainWindow):
     def __init__(self, settings: Settings | None = None, parent=None) -> None:
         super().__init__(parent)
-        apply_theme(QApplication.instance())
         self.settings = settings or Settings.load()
+        apply_theme(QApplication.instance(), self.settings.theme)
         self.setWindowTitle("YouTube Audio Downloader")
         self.setMinimumSize(1080, 700)
         self.resize(1280, 820)
@@ -72,6 +80,7 @@ class MainWindow(QMainWindow):
         self._batch_ids: list[str] = []
         self._terminal_seen: set[str] = set()
         self._cancelling = False
+        self._notice: tuple[str, str] = ("", "info")
 
         self._build_ui()
         self._build_tray()
@@ -112,16 +121,18 @@ class MainWindow(QMainWindow):
         subtitle = CaptionLabel(
             "ดาวน์โหลดเสียงเป็น MP3 แบบหลายรายการ · รองรับเฉพาะเนื้อหาที่อนุญาต"
         )
-        subtitle.setTextColor(MUTED, MUTED)
+        subtitle.setTextColor(MUTED_LIGHT, MUTED)
         subtitle.setWordWrap(True)
         subtitle.setMaximumWidth(620)
         titles.addWidget(title)
         titles.addWidget(subtitle)
         header_layout.addLayout(titles, 1)
-        self.ffmpeg_badge = CaptionLabel()
-        self.ffmpeg_badge.setObjectName("ffmpegBadge")
-        self._update_ffmpeg_badge()
-        header_layout.addWidget(self.ffmpeg_badge)
+        self.theme_button = TransparentToolButton()
+        self.theme_button.setFixedSize(36, 36)
+        self.theme_button.setIconSize(QSize(18, 18))
+        self.theme_button.clicked.connect(self.toggle_theme)
+        self._refresh_theme_button()
+        header_layout.addWidget(self.theme_button)
         settings_button = PushButton(FluentIcon.SETTING, "Settings")
         settings_button.clicked.connect(self.open_settings)
         header_layout.addWidget(settings_button)
@@ -154,7 +165,7 @@ class MainWindow(QMainWindow):
 
         actions = QHBoxLayout()
         actions.setSpacing(10)
-        self.single_button = PrimaryPushButton(FluentIcon.PLAY, "Download Single")
+        self.single_button = PrimaryPushButton(FluentIcon.PLAY, "Download This")
         self.single_button.setObjectName("primary")
         self.single_button.setMinimumHeight(38)
         self.single_button.setToolTip("ใช้ได้เมื่อมี URL เพียง 1 รายการ")
@@ -168,13 +179,6 @@ class MainWindow(QMainWindow):
         actions.addWidget(self.all_button, 1)
         left_layout.addLayout(actions)
 
-        self.left_hint = CaptionLabel(
-            "ปุ่ม Download Single จะเป็นสีฟ้าและกดได้เมื่อมีลิงก์เดียว\n"
-            "หากมีหลายลิงก์จะจางและกดไม่ได้ ให้ใช้ Download All แทน"
-        )
-        self.left_hint.setTextColor(MUTED, MUTED)
-        self.left_hint.setWordWrap(True)
-        left_layout.addWidget(self.left_hint)
         left_layout.addStretch()
         splitter.addWidget(left)
 
@@ -196,6 +200,9 @@ class MainWindow(QMainWindow):
         self.history_panel = HistoryPanel(self.history)
         self.tabs.addTab(self.queue_panel, "Download Queue", FluentIcon.DOWNLOAD)
         self.tabs.addTab(self.history_panel, "History", FluentIcon.HISTORY)
+        # Tabs are for switching only: no close (X) or add (+) chrome.
+        self.tabs.setTabsClosable(False)
+        self.tabs.tabBar.setAddButtonVisible(False)
         right_layout.addWidget(self.tabs, 1)
         splitter.addWidget(right)
 
@@ -216,24 +223,37 @@ class MainWindow(QMainWindow):
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray.show()
 
-    def _update_ffmpeg_badge(self) -> None:
-        if self.ffmpeg_path:
-            self.ffmpeg_badge.setText("● FFmpeg")
-            self.ffmpeg_badge.setTextColor(SUCCESS, SUCCESS)
-            self.ffmpeg_badge.setToolTip("FFmpeg พร้อมใช้งาน")
-        else:
-            self.ffmpeg_badge.setText("● ไม่พบ FFmpeg")
-            self.ffmpeg_badge.setTextColor(DANGER, DANGER)
-            self.ffmpeg_badge.setToolTip(
-                "ไม่พบ FFmpeg กรุณาติดตั้งหรือระบุตำแหน่งใน Settings"
-            )
+    def _refresh_theme_button(self) -> None:
+        light = current_theme() == "light"
+        self.theme_button.setIcon(
+            FluentIcon.QUIET_HOURS if light else FluentIcon.BRIGHTNESS
+        )
+        self.theme_button.setToolTip(
+            "สลับเป็นโหมดมืด (Dark)" if light else "สลับเป็นโหมดสว่าง (White)"
+        )
+
+    @Slot()
+    def toggle_theme(self) -> None:
+        new_mode = "dark" if current_theme() == "light" else "light"
+        self.settings.theme = apply_theme(QApplication.instance(), new_mode)
+        self._refresh_theme_button()
+        # Re-apply colours that widgets painted explicitly, not through QSS.
+        for item in self.queue.items():
+            self.queue_panel.update_item(item)
+        self.history_panel.refresh()
+        if self._notice[0]:
+            self._notify(*self._notice)
+        try:
+            self.settings.save()
+        except OSError:
+            logger.exception("Could not save the theme setting")
 
     # ------------------------------------------------------------------
     # notifications / actions
     def _notify(self, message: str, level: str = "info") -> None:
-        foreground, background, border = _NOTICE_STYLES.get(
-            level, _NOTICE_STYLES["info"]
-        )
+        self._notice = (message, level)
+        palette = _NOTICE_STYLES[current_theme()]
+        foreground, background, border = palette.get(level, palette["info"])
         self.notice_label.setStyleSheet(
             f"color:{foreground}; background:{background}; border:1px solid {border};"
             "border-radius:6px; padding:8px 12px; font-size:12px;"
@@ -248,7 +268,6 @@ class MainWindow(QMainWindow):
         if dialog.exec():
             dialog.apply_settings()
             self.ffmpeg_path = find_ffmpeg(self.settings.ffmpeg_path)
-            self._update_ffmpeg_badge()
             self.status.showMessage(f"Output: {self.settings.output_dir}")
             self._notify("บันทึกการตั้งค่าแล้ว", "info")
             self._update_actions()
@@ -314,6 +333,7 @@ class MainWindow(QMainWindow):
 
         worker = DownloadWorker(items, self.settings, self.ffmpeg_path)
         worker.sig_item_started.connect(self._on_item_started)
+        worker.sig_item_meta.connect(self._on_item_meta)
         worker.sig_item_status.connect(self._on_item_status)
         worker.sig_item_progress.connect(self._on_item_progress)
         worker.sig_item_finished.connect(self._on_item_finished)
@@ -371,6 +391,19 @@ class MainWindow(QMainWindow):
     @Slot(str)
     def _on_item_started(self, item_id: str) -> None:
         self._notify("กำลังเริ่มรายการใหม่...", "info")
+
+    @Slot(str, str, float, str)
+    def _on_item_meta(
+        self, item_id: str, title: str, duration: float, thumbnail: str
+    ) -> None:
+        # The queue card switches from the raw URL to the real video title and
+        # thumbnail as soon as yt-dlp resolves the metadata.
+        self.queue.update(
+            item_id,
+            title=title or "",
+            duration=duration or None,
+            thumbnail_url=thumbnail or "",
+        )
 
     @Slot(str, str)
     def _on_item_status(self, item_id: str, value: str) -> None:

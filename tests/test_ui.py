@@ -40,7 +40,7 @@ def _install_blocking_worker(monkeypatch) -> None:
     import ui.main_window as mw
 
     class BlockingDownloader:
-        def download(self, item, cancel_event=None, on_progress=None, on_status=None):
+        def download(self, item, cancel_event=None, on_progress=None, on_status=None, on_info=None):
             if on_status:
                 on_status("FETCHING")
             while cancel_event is not None and not cancel_event.is_set():
@@ -142,6 +142,65 @@ def test_fluent_design_widgets_and_dark_theme(qtbot, tmp_path):
     assert isinstance(window.all_button, FluentPushButton)
     assert isinstance(window.tabs, TabWidget)
     assert isinstance(window.url_panel, CardWidget)
+
+
+def test_tabs_have_no_close_or_add_buttons(qtbot, tmp_path):
+    window = make_window(qtbot, tmp_path)
+    assert not window.tabs.tabsClosable()
+    assert window.tabs.tabBar.tabItem(0).closeButton.isHidden()
+    assert window.tabs.tabBar.tabItem(1).closeButton.isHidden()
+    assert window.tabs.tabBar.addButton.isHidden()
+
+    # Switching tabs must still work normally.
+    window.tabs.setCurrentIndex(1)
+    assert window.tabs.currentIndex() == 1
+    assert window.tabs.stackedWidget.currentWidget() is window.history_panel
+    window.tabs.setCurrentIndex(0)
+    assert window.tabs.stackedWidget.currentWidget() is window.queue_panel
+
+
+def test_theme_toggle_switches_between_dark_and_light(qtbot, tmp_path, monkeypatch):
+    from qfluentwidgets import isDarkTheme
+
+    monkeypatch.setattr(
+        Settings, "save", lambda self, path=None: tmp_path / "settings.json"
+    )
+    window = make_window(qtbot, tmp_path)
+    assert isDarkTheme()
+    assert window.settings.theme == "dark"
+    assert not window.theme_button.icon().isNull()
+
+    window.theme_button.click()
+    assert not isDarkTheme()
+    assert window.settings.theme == "light"
+
+    window.theme_button.click()
+    assert isDarkTheme()
+    assert window.settings.theme == "dark"
+
+
+def test_queue_card_shows_single_line_title_and_hides_empty_thumb(qtbot, tmp_path):
+    window = make_window(qtbot, tmp_path)
+    type_url(qtbot, window, VALID_1)
+    wait_count(qtbot, window, 1)
+    item_id = window.queue.items()[0].id
+    card = window.queue_panel._cards[item_id]
+
+    # No metadata yet: one line with the URL and a compact card (no thumb).
+    assert card.title_label.toolTip() == VALID_1
+    assert not hasattr(card, "url_label")
+    assert card.thumb.isHidden()
+    assert card.progress.isHidden()
+    assert card.meta_label.isHidden()
+
+    window._on_item_meta(item_id, "ชื่อวิดีโอตัวอย่าง", 95.0, "")
+
+    card = window.queue_panel._cards[item_id]
+    assert card.title_label.toolTip() == "ชื่อวิดีโอตัวอย่าง"
+    item = window.queue.get(item_id)
+    assert item is not None
+    assert item.title == "ชื่อวิดีโอตัวอย่าง"
+    assert item.duration == 95.0
 
 
 def test_settings_dialog_uses_fluent_controls(qtbot, tmp_path, monkeypatch):

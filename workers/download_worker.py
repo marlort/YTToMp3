@@ -17,6 +17,7 @@ logger = get_logger()
 
 class DownloadWorker(QThread):
     sig_item_started = Signal(str)
+    sig_item_meta = Signal(str, str, float, str)
     sig_item_status = Signal(str, str)
     sig_item_progress = Signal(str, float, float, int, int)
     sig_item_finished = Signal(str, str, int, str, float, str)
@@ -114,6 +115,9 @@ class DownloadWorker(QThread):
                         ),
                         on_status=lambda status, _id=item.id: self._set_status(
                             _id, _translate_status(status)
+                        ),
+                        on_info=lambda info, _id=item.id: self.sig_item_meta.emit(
+                            _id, info.title, info.duration or 0.0, info.thumbnail
                         ),
                     )
                 except DownloadFailure as exc:

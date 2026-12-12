@@ -22,7 +22,7 @@ from qfluentwidgets import (
 
 from config.settings import VALID_QUALITIES, Settings
 from core.audio_converter import ffmpeg_version, find_ffmpeg
-from ui.theme import DANGER, MUTED, SUCCESS
+from ui.theme import DANGER, DANGER_LIGHT, MUTED, MUTED_LIGHT, SUCCESS, SUCCESS_LIGHT
 
 
 class SettingsDialog(MessageBoxBase):
@@ -46,7 +46,7 @@ class SettingsDialog(MessageBoxBase):
         form.addRow(BodyLabel("Audio Quality (MP3)"), self.quality_combo)
 
         self.format_label = CaptionLabel("MP3 (fixed)")
-        self.format_label.setTextColor(MUTED, MUTED)
+        self.format_label.setTextColor(MUTED_LIGHT, MUTED)
         form.addRow(BodyLabel("Output Format"), self.format_label)
 
         output_row = QHBoxLayout()
@@ -83,7 +83,7 @@ class SettingsDialog(MessageBoxBase):
         self.mode_label = CaptionLabel(
             "การดาวน์โหลดทีละรายการเปิดใช้งานเสมอ เพื่อควบคุมการใช้ทรัพยากร"
         )
-        self.mode_label.setTextColor(MUTED, MUTED)
+        self.mode_label.setTextColor(MUTED_LIGHT, MUTED)
         self.mode_label.setWordWrap(True)
         form.addRow(CaptionLabel(""), self.mode_label)
         self.viewLayout.addLayout(form)
@@ -119,12 +119,12 @@ class SettingsDialog(MessageBoxBase):
         if self._resolved_ffmpeg:
             version = ffmpeg_version(self._resolved_ffmpeg)
             self.ffmpeg_status.setText(f"✓ พบ FFmpeg: {version[:70]}")
-            self.ffmpeg_status.setTextColor(SUCCESS, SUCCESS)
+            self.ffmpeg_status.setTextColor(SUCCESS_LIGHT, SUCCESS)
         else:
             self.ffmpeg_status.setText(
                 "✗ ไม่พบ FFmpeg — ดาวน์โหลดจะไม่ทำงานจนกว่าจะติดตั้ง"
             )
-            self.ffmpeg_status.setTextColor(DANGER, DANGER)
+            self.ffmpeg_status.setTextColor(DANGER_LIGHT, DANGER)
 
     def apply_settings(self) -> Settings:
         self.settings.quality = int(

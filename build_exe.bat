@@ -10,6 +10,7 @@ python -m PyInstaller ^
   --name "YouTubeAudioBatchDownloader" ^
   --icon assets/app_icon.ico ^
   --add-data "styles/dark_theme.qss;styles" ^
+  --add-data "styles/light_theme.qss;styles" ^
   --add-data "assets/app_icon.ico;assets" ^
   --collect-all qfluentwidgets ^
   --collect-all qframelesswindow ^

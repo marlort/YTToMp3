@@ -23,7 +23,7 @@ from qfluentwidgets import (
 )
 
 from core.models import DownloadItem, ItemStatus
-from ui.theme import MUTED, SUCCESS, status_color
+from ui.theme import MUTED, MUTED_LIGHT, SUCCESS, SUCCESS_LIGHT, status_color
 
 
 def format_size(num: float | None) -> str:
@@ -62,12 +62,26 @@ class _ShrinkLabel:
         return hint
 
 
-class _TitleLabel(_ShrinkLabel, StrongBodyLabel):
-    pass
+class _ElidedLabel(_ShrinkLabel, StrongBodyLabel):
+    """Single-line label that elides its text to the available width."""
 
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt naming
+        self._full_text = text
+        super().setText(text)
+        self.setToolTip(text)
+        self._apply_elide()
 
-class _UrlLabel(_ShrinkLabel, CaptionLabel):
-    pass
+    def resizeEvent(self, event):  # noqa: N802 - Qt naming
+        super().resizeEvent(event)
+        self._apply_elide()
+
+    def _apply_elide(self) -> None:
+        text = getattr(self, "_full_text", "")
+        width = self.contentsRect().width()
+        if width <= 0:
+            return
+        elided = self.fontMetrics().elidedText(text, Qt.ElideRight, width)
+        QLabel.setText(self, elided)
 
 
 class QueueItemWidget(SimpleCardWidget):
@@ -83,50 +97,44 @@ class QueueItemWidget(SimpleCardWidget):
         self._thumbnail_loaded = False
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 10, 12, 10)
-        layout.setSpacing(12)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(10)
 
+        # The thumbnail box only becomes visible once a real image arrives, so
+        # a card without fetched metadata stays compact and shows the URL only.
         self.thumb = QLabel()
-        self.thumb.setFixedSize(72, 52)
+        self.thumb.setFixedSize(64, 48)
         self.thumb.setAlignment(Qt.AlignCenter)
-        self.thumb.setStyleSheet(
-            "background:#333333; border-radius:6px; color:#8a8a8a; font-size:12px;"
-        )
-        self.thumb.setText("♪")
-        layout.addWidget(self.thumb)
+        self.thumb.setStyleSheet("background: transparent; border-radius: 6px;")
+        self.thumb.setVisible(False)
+        layout.addWidget(self.thumb, 0, Qt.AlignVCenter)
 
         middle = QVBoxLayout()
-        middle.setSpacing(3)
-        self.title_label = _TitleLabel(item.title or item.url)
-        self.title_label.setMaximumWidth(520)
-        self.url_label = _UrlLabel(item.url)
-        self.url_label.setTextColor(MUTED, MUTED)
-        self.url_label.setMaximumWidth(520)
-        self.meta_label = CaptionLabel("")
-        self.meta_label.setTextColor(MUTED, MUTED)
-
+        middle.setSpacing(4)
+        self.title_label = _ElidedLabel(item.title or item.url)
         self.progress = ProgressBar()
-        self.progress.setFixedHeight(6)
+        self.progress.setFixedHeight(5)
         self.progress.setMaximum(100)
+        self.meta_label = CaptionLabel("")
+        self.meta_label.setTextColor(MUTED_LIGHT, MUTED)
         middle.addWidget(self.title_label)
-        middle.addWidget(self.url_label)
         middle.addWidget(self.progress)
         middle.addWidget(self.meta_label)
         layout.addLayout(middle, 1)
 
-        right = QVBoxLayout()
-        right.setSpacing(4)
+        right = QHBoxLayout()
+        right.setSpacing(8)
         self.status_label = CaptionLabel(ItemStatus.WAITING.value)
         self.status_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.size_label = CaptionLabel("—")
-        self.size_label.setTextColor(MUTED, MUTED)
+        self.size_label.setTextColor(MUTED_LIGHT, MUTED)
         self.size_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.cancel_button = TransparentPushButton(FluentIcon.CANCEL, "ยกเลิก")
+        self.cancel_button.setFixedHeight(28)
         self.cancel_button.clicked.connect(lambda: self.cancelRequested.emit(self.item_id))
-        right.addWidget(self.status_label)
-        right.addWidget(self.size_label)
-        right.addStretch()
-        right.addWidget(self.cancel_button)
+        right.addWidget(self.status_label, 0, Qt.AlignVCenter)
+        right.addWidget(self.size_label, 0, Qt.AlignVCenter)
+        right.addWidget(self.cancel_button, 0, Qt.AlignVCenter)
         layout.addLayout(right)
 
         self.update_item(item)
@@ -134,11 +142,9 @@ class QueueItemWidget(SimpleCardWidget):
     def update_item(self, item: DownloadItem) -> None:
         if item.id != self.item_id:
             return
-        title = item.title or item.url
-        self.title_label.setText(title)
-        self.title_label.setToolTip(title)
-        self.url_label.setText(item.url)
-        self.url_label.setToolTip(item.url)
+        title = item.title.strip()
+        # One line only: the real video title when known, otherwise the URL.
+        self.title_label.setText(title or item.url)
         status = item.status
         percent = int(max(0.0, min(100.0, item.progress)))
         color = status_color(status.value)
@@ -159,6 +165,15 @@ class QueueItemWidget(SimpleCardWidget):
         self.size_label.setText(
             format_size(item.size) if item.status == ItemStatus.COMPLETED else "—"
         )
+
+        active = item.status in {
+            ItemStatus.FETCHING,
+            ItemStatus.DOWNLOADING,
+            ItemStatus.CONVERTING,
+        }
+        self.progress.setVisible(active)
+        self.meta_label.setVisible(active or bool(item.error))
+
         if item.status in {ItemStatus.COMPLETED, ItemStatus.FAILED, ItemStatus.CANCELLED}:
             self.cancel_button.setEnabled(False)
         self.item = item
@@ -182,7 +197,7 @@ class QueueItemWidget(SimpleCardWidget):
                     self.thumb.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation
                 )
                 self.thumb.setPixmap(scaled)
-                self.thumb.setText("")
+                self.thumb.setVisible(True)
         except Exception:  # noqa: BLE001
             pass
         finally:
@@ -227,7 +242,7 @@ class DownloadQueuePanel(QWidget):
         self.overall_bar = ProgressBar()
         self.overall_bar.setFixedHeight(6)
         self.overall_bar.setMaximum(100)
-        self.overall_bar.setCustomBarColor(SUCCESS, SUCCESS)
+        self.overall_bar.setCustomBarColor(SUCCESS_LIGHT, SUCCESS)
         overall_row.addWidget(self.overall_label)
         overall_row.addWidget(self.overall_bar, 1)
         layout.addLayout(overall_row)
