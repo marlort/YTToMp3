@@ -8,15 +8,23 @@ from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QPushButton,
-    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
+from qfluentwidgets import (
+    CardWidget,
+    CaptionLabel,
+    FluentIcon,
+    LineEdit,
+    PrimaryPushButton,
+    PushButton,
+    SmoothScrollArea,
+    SubtitleLabel,
+    TransparentToolButton,
+)
 
 from core.queue_manager import QueueManager
+from ui.theme import MUTED
 from utils.validators import validate_url
 
 MAX_URL_ROWS = 50
@@ -25,45 +33,45 @@ MAX_URL_ROWS = 50
 @dataclass
 class _Row:
     frame: QFrame
-    edit: QLineEdit
-    remove: QPushButton
-    number: QLabel
+    edit: LineEdit
+    remove: TransparentToolButton
+    number: CaptionLabel
     timer: QTimer
     item_id: str | None = None
 
 
-class UrlInputPanel(QFrame):
+class UrlInputPanel(CardWidget):
     notice = Signal(str, str)
     urlsChanged = Signal(list)
 
     def __init__(self, queue: QueueManager, parent=None) -> None:
         super().__init__(parent)
-        self.setObjectName("panel")
+        self.setObjectName("urlPanel")
+        self.setBorderRadius(12)
         self.queue = queue
         self._rows: list[_Row] = []
         self._locked = False
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(8)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(10)
 
         header = QHBoxLayout()
-        title = QLabel("YouTube URL")
-        title.setObjectName("sectionTitle")
+        title = SubtitleLabel("YouTube URL")
         header.addWidget(title)
         header.addStretch()
-        self.count_label = QLabel("0 / 50")
-        self.count_label.setObjectName("hint")
+        self.count_label = CaptionLabel("0 / 50")
+        self.count_label.setTextColor(MUTED, MUTED)
         header.addWidget(self.count_label)
         layout.addLayout(header)
 
         buttons = QHBoxLayout()
-        self.add_button = QPushButton("＋ Add URL")
-        self.add_button.setObjectName("primary")
+        buttons.setSpacing(8)
+        self.add_button = PrimaryPushButton(FluentIcon.ADD, "Add URL")
         self.add_button.clicked.connect(self.add_row)
-        self.paste_button = QPushButton("📋 Paste")
+        self.paste_button = PushButton(FluentIcon.PASTE, "Paste")
         self.paste_button.clicked.connect(self.paste_from_clipboard)
-        self.clear_button = QPushButton("Clear All")
+        self.clear_button = PushButton(FluentIcon.DELETE, "Clear All")
         self.clear_button.clicked.connect(self.clear_all)
         buttons.addWidget(self.add_button)
         buttons.addWidget(self.paste_button)
@@ -71,7 +79,7 @@ class UrlInputPanel(QFrame):
         buttons.addStretch()
         layout.addLayout(buttons)
 
-        self.scroll = QScrollArea()
+        self.scroll = SmoothScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.scroll.setMinimumHeight(126)
@@ -84,8 +92,11 @@ class UrlInputPanel(QFrame):
         self.scroll.setWidget(self.container)
         layout.addWidget(self.scroll)
 
-        hint = QLabel("วางลิงก์แล้วระบบจะตรวจสอบและเพิ่มลงคิวอัตโนมัติ (รองรับสูงสุด 50 รายการ)")
-        hint.setObjectName("hint")
+        hint = CaptionLabel(
+            "วางลิงก์แล้วระบบจะตรวจสอบและเพิ่มลงคิวอัตโนมัติ (รองรับสูงสุด 50 รายการ)"
+        )
+        hint.setTextColor(MUTED, MUTED)
+        hint.setWordWrap(True)
         layout.addWidget(hint)
 
         self.add_row(focus=False)
@@ -116,15 +127,16 @@ class UrlInputPanel(QFrame):
         frame.setObjectName("urlRow")
         row_layout = QHBoxLayout(frame)
         row_layout.setContentsMargins(8, 4, 8, 4)
+        row_layout.setSpacing(8)
 
-        number = QLabel(f"{index:02d}")
-        number.setObjectName("hint")
+        number = CaptionLabel(f"{index:02d}")
+        number.setTextColor(MUTED, MUTED)
         number.setFixedWidth(26)
-        edit = QLineEdit()
+        edit = LineEdit()
         edit.setPlaceholderText("https://www.youtube.com/watch?v=...")
         edit.setClearButtonEnabled(True)
-        remove = QPushButton("✕")
-        remove.setObjectName("iconButton")
+        remove = TransparentToolButton(FluentIcon.CLOSE)
+        remove.setFixedSize(30, 30)
         remove.setToolTip("ลบช่องนี้")
         row_layout.addWidget(number)
         row_layout.addWidget(edit, 1)
@@ -276,10 +288,9 @@ class UrlInputPanel(QFrame):
     @staticmethod
     def _set_error(row: _Row, invalid: bool) -> None:
         row.frame.setProperty("invalid", "true" if invalid else "false")
-        row.edit.setProperty("invalid", "true" if invalid else "false")
-        for widget in (row.frame, row.edit):
-            widget.style().unpolish(widget)
-            widget.style().polish(widget)
+        row.edit.setError(invalid)
+        row.frame.style().unpolish(row.frame)
+        row.frame.style().polish(row.frame)
 
     @staticmethod
     def _clear_error(row: _Row) -> None:

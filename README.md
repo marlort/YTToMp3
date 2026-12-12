@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/%E0%B8%94%E0%B8%B2%E0%B8%A7%E0%B8%99%E0%B9%8C%E0%B8%AB%E0%B8%A5%E0%B8%94-EXE--%E0%B8%AA%E0%B8%B3%E0%B8%AB%E0%B8%A3%E0%B8%B1%E0%B8%9A%20Windows-00d2a8?style=for-the-badge" alt="ดาวน์โหลด YTToMp3">
 </a>
 
-**YTToMp3** คือโปรแกรม Desktop สำหรับ Windows ที่รับลิงก์ YouTube หลายรายการ แล้วดาวน์โหลดเฉพาะ **เสียง** ออกมาเป็นไฟล์ **MP3** พร้อมระบบจัดการคิว ความคืบหน้าแบบ Real-time ประวัติการดาวน์โหลด และหน้าตา Dark Mode แบบแบ่งซ้าย–ขวา
+**YTToMp3** คือโปรแกรม Desktop สำหรับ Windows ที่รับลิงก์ YouTube หลายรายการ แล้วดาวน์โหลดเฉพาะ **เสียง** ออกมาเป็นไฟล์ **MP3** พร้อมระบบจัดการคิว ความคืบหน้าแบบ Real-time ประวัติการดาวน์โหลด และหน้าตา Dark Mode แบบแบ่งซ้าย–ขวา ดีไซน์ทันสมัยด้วย **Fluent Design** (PySide6-Fluent-Widgets)
 
 > โปรแกรมทำงานเฉพาะกับเนื้อหาที่แหล่งต้นทาง **อนุญาตให้ดาวน์โหลดตามสิทธิ์**  
 > หากวิดีโอเป็นแบบส่วนตัว, Members-only, ถูกจำกัดพื้นที่, ต้องยืนยันอายุ หรือต้องเข้าสู่ระบบ  
@@ -28,6 +28,7 @@
 | Pause / Cancel | Pause อย่างปลอดภัย (หยุดก่อนรายการถัดไป), ยกเลิกรายการเดี่ยว หรือ Cancel All |
 | History | เก็บประวัติทั้งสำเร็จ/ล้มเหลว/ยกเลิก ล้างประวัติได้ |
 | ตั้งค่า | เลือกโฟลเดอร์ปลายทาง, ระบุ FFmpeg, เปิด/ปิด Notification จดจำค่าเมื่อเปิดใหม่ |
+| ดีไซน์ Fluent | ใช้ PySide6-Fluent-Widgets: Dark Theme, ปุ่ม/ช่องกรอก/แท็บ/การ์ดแบบ Windows 11 |
 | ไม่ทำให้ UI ค้าง | ใช้ `QThread` แยกงานดาวน์โหลดออกจาก GUI |
 
 ---
@@ -116,8 +117,8 @@ python -m pytest -q
 | จำนวนลิงก์ที่ถูกต้อง | Download Single | Download All |
 |---|---|---|
 | 0 | สีเทาจาง · กดไม่ได้ | สีเทาจาง · กดไม่ได้ |
-| 1 | **สีฟ้า · กดได้** | สีเขียว · กดได้ |
-| 2 ขึ้นไป | **สีเทาจาง · กดไม่ได้** | สีเขียว · กดได้ (ดาวน์โหลดตามลำดับคิว) |
+| 1 | **สีฟ้า · กดได้** | สีปกติ · กดได้ |
+| 2 ขึ้นไป | **สีเทาจาง · กดไม่ได้** | สีปกติ · กดได้ (ดาวน์โหลดตามลำดับคิว) |
 
 ปุ่มที่ “กดไม่ได้” ถูกปิดด้วย `setEnabled(False)` จริง ๆ ไม่ใช่แค่เปลี่ยนสี
 
@@ -148,7 +149,7 @@ python -m pytest -q
 
 ```
 YTToMp3/
-├── main.py                    # entry point, QSS, error boundary
+├── main.py                    # entry point, Fluent theme, error boundary
 ├── requirements.txt
 ├── pytest.ini
 ├── build_exe.bat              # คำสั่ง build ด้วย PyInstaller
@@ -166,6 +167,7 @@ YTToMp3/
 │   ├── download_queue.py      # การ์ดรายการ + progress รวม
 │   ├── history_panel.py
 │   ├── settings_dialog.py
+│   ├── theme.py               # Fluent dark theme + accent colours
 │   └── icons.py               # สร้างไอคอนด้วย QPainter
 ├── styles/dark_theme.qss
 ├── utils/{validators,logger,paths}.py
@@ -214,11 +216,11 @@ Log อยู่ที่ `logs/download.log` (rotate 2 MB × 3)
 python -m pytest -q
 ```
 
-ผลล่าสุด: **28 passed** (Qt headless `offscreen`)
+ผลล่าสุด: **30 passed** (Qt headless `offscreen`)
 
 ครอบคลุม: validation, กันลิงก์ซ้ำ, ลำดับคิว, ปุ่ม Single/All, ยกเลิก, layout 2 คอลัมน์,  
-การลบ URL/คิวหลังดาวน์โหลดสำเร็จแต่ยังเก็บ History, worker แบบ sequential,  
-และ **ดาวน์โหลดจริงจาก local HTTP server → แปลงเป็น MP3 → ตรวจสอบด้วย FFmpeg ว่าเป็น `Audio: mp3`**
+Fluent widgets/dark theme, settings dialog, การลบ URL/คิวหลังดาวน์โหลดสำเร็จแต่ยังเก็บ History,  
+worker แบบ sequential, และ **ดาวน์โหลดจริงจาก local HTTP server → แปลงเป็น MP3 → ตรวจสอบด้วย FFmpeg ว่าเป็น `Audio: mp3`**
 
 > **ไม่ได้อ้างว่าทดสอบดาวน์โหลดจาก YouTube จริงผ่าน**  
 > ใช้ไฟล์ตัวอย่างที่สร้างขึ้นเองและเสิร์ฟผ่าน localhost ตามที่โจทย์กำหนด หากต้องการลองกับ YouTube  
@@ -239,4 +241,9 @@ python -m pytest -q
 
 ## License
 
-Distributed under the MIT License. ดู [LICENSE](LICENSE) สำหรับรายละเอียด
+Copyright (C) 2026 marlort
+
+Distributed under the **GNU General Public License v3.0 (GPLv3)**. ดู [LICENSE](LICENSE) สำหรับรายละเอียด
+
+โปรเจกต์นี้ใช้ [PySide6-Fluent-Widgets](https://github.com/zhiyiYo/PySide6-Fluent-Widgets) ซึ่งเผยแพร่ภายใต้ GPLv3
+จึงต้องเผยแพร่โปรแกรม (รวมถึงไฟล์ `.exe` ที่ build) ภายใต้ GPLv3 เช่นกัน

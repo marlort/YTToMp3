@@ -9,16 +9,20 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
-    QPushButton,
-    QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
+from qfluentwidgets import (
+    FluentIcon,
+    SubtitleLabel,
+    TableWidget,
+    TransparentPushButton,
+)
 
 from core.history import HistoryStore
 from core.models import ItemStatus
+from ui.theme import status_color
 
 
 class HistoryPanel(QWidget):
@@ -26,25 +30,24 @@ class HistoryPanel(QWidget):
         super().__init__(parent)
         self.store = store
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(8)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(10)
 
         header = QHBoxLayout()
-        title = QLabel("Download History")
-        title.setObjectName("sectionTitle")
+        title = SubtitleLabel("Download History")
         header.addWidget(title)
         header.addStretch()
-        clear = QPushButton("Clear History")
-        clear.setObjectName("danger")
+        clear = TransparentPushButton(FluentIcon.DELETE, "Clear History")
         clear.clicked.connect(self.clear)
         header.addWidget(clear)
         layout.addLayout(header)
 
-        self.table = QTableWidget(0, 5)
+        self.table = TableWidget()
+        self.table.setColumnCount(5)
         self.table.setHorizontalHeaderLabels(["เวลา", "ชื่อไฟล์", "URL", "สถานะ", "ขนาด"])
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setAlternatingRowColors(True)
+        self.table.setAlternatingRowColors(False)
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
@@ -79,12 +82,7 @@ class HistoryPanel(QWidget):
                 cell = QTableWidgetItem(value)
                 cell.setToolTip(value)
                 if col == 3:
-                    color = {
-                        "Completed": "#4ade80",
-                        "Failed": "#ff6b6b",
-                        "Cancelled": "#ffc371",
-                    }.get(status, "#9aa3bb")
-                    cell.setForeground(QColor(color))
+                    cell.setForeground(QColor(status_color(status)))
                 self.table.setItem(row, col, cell)
 
     def clear(self) -> None:

@@ -5,17 +5,25 @@ from PySide6.QtCore import QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PySide6.QtWidgets import (
-    QFrame,
     QHBoxLayout,
     QLabel,
-    QProgressBar,
-    QPushButton,
-    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
+from qfluentwidgets import (
+    CaptionLabel,
+    FluentIcon,
+    ProgressBar,
+    PushButton,
+    SimpleCardWidget,
+    SmoothScrollArea,
+    StrongBodyLabel,
+    SubtitleLabel,
+    TransparentPushButton,
+)
 
 from core.models import DownloadItem, ItemStatus
+from ui.theme import MUTED, SUCCESS, status_color
 
 
 def format_size(num: float | None) -> str:
@@ -45,43 +53,60 @@ def format_duration(seconds: float | None) -> str:
     return f"{hours:02d}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
 
 
-class QueueItemWidget(QFrame):
+class _ShrinkLabel:
+    """Allow a label to shrink below its text width so cards never overflow."""
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt naming
+        hint = super().minimumSizeHint()
+        hint.setWidth(0)
+        return hint
+
+
+class _TitleLabel(_ShrinkLabel, StrongBodyLabel):
+    pass
+
+
+class _UrlLabel(_ShrinkLabel, CaptionLabel):
+    pass
+
+
+class QueueItemWidget(SimpleCardWidget):
     cancelRequested = Signal(str)
 
     def __init__(self, item: DownloadItem, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("queueCard")
+        self.setBorderRadius(8)
         self.item_id = item.id
         self.item = item
         self._network = QNetworkAccessManager(self)
         self._thumbnail_loaded = False
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 9, 10, 9)
-        layout.setSpacing(11)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(12)
 
         self.thumb = QLabel()
         self.thumb.setFixedSize(72, 52)
         self.thumb.setAlignment(Qt.AlignCenter)
         self.thumb.setStyleSheet(
-            "background:#222838; border-radius:6px; color:#6f7892; font-size:11px;"
+            "background:#333333; border-radius:6px; color:#8a8a8a; font-size:12px;"
         )
         self.thumb.setText("♪")
         layout.addWidget(self.thumb)
 
         middle = QVBoxLayout()
-        middle.setSpacing(4)
-        self.title_label = QLabel(item.title or item.url)
-        self.title_label.setStyleSheet("font-weight:600; color:#f4f6ff;")
+        middle.setSpacing(3)
+        self.title_label = _TitleLabel(item.title or item.url)
         self.title_label.setMaximumWidth(520)
-        self.url_label = QLabel(item.url)
-        self.url_label.setObjectName("hint")
+        self.url_label = _UrlLabel(item.url)
+        self.url_label.setTextColor(MUTED, MUTED)
         self.url_label.setMaximumWidth(520)
-        self.meta_label = QLabel("")
-        self.meta_label.setObjectName("hint")
+        self.meta_label = CaptionLabel("")
+        self.meta_label.setTextColor(MUTED, MUTED)
 
-        self.progress = QProgressBar()
-        self.progress.setFixedHeight(16)
+        self.progress = ProgressBar()
+        self.progress.setFixedHeight(6)
         self.progress.setMaximum(100)
         middle.addWidget(self.title_label)
         middle.addWidget(self.url_label)
@@ -91,13 +116,12 @@ class QueueItemWidget(QFrame):
 
         right = QVBoxLayout()
         right.setSpacing(4)
-        self.status_label = QLabel(ItemStatus.WAITING.value)
+        self.status_label = CaptionLabel(ItemStatus.WAITING.value)
         self.status_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self.size_label = QLabel("—")
-        self.size_label.setObjectName("hint")
+        self.size_label = CaptionLabel("—")
+        self.size_label.setTextColor(MUTED, MUTED)
         self.size_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self.cancel_button = QPushButton("✕ ยกเลิก")
-        self.cancel_button.setObjectName("danger")
+        self.cancel_button = TransparentPushButton(FluentIcon.CANCEL, "ยกเลิก")
         self.cancel_button.clicked.connect(lambda: self.cancelRequested.emit(self.item_id))
         right.addWidget(self.status_label)
         right.addWidget(self.size_label)
@@ -116,16 +140,12 @@ class QueueItemWidget(QFrame):
         self.url_label.setText(item.url)
         self.url_label.setToolTip(item.url)
         status = item.status
-        self.status_label.setText(status.value)
-        self.status_label.setProperty("status", status.value)
-        self.status_label.style().unpolish(self.status_label)
-        self.status_label.style().polish(self.status_label)
-
         percent = int(max(0.0, min(100.0, item.progress)))
+        color = status_color(status.value)
+        self.status_label.setText(f"{status.value} · {percent}%")
+        self.status_label.setTextColor(color, color)
+
         self.progress.setValue(percent)
-        self.progress.setFormat(
-            f"{percent}%" if status == ItemStatus.DOWNLOADING else f"{status.value} · {percent}%"
-        )
         speed = format_speed(item.speed)
         parts = [f"ระยะเวลา {format_duration(item.duration)}"]
         if speed:
@@ -169,7 +189,7 @@ class QueueItemWidget(QFrame):
             reply.deleteLater()
 
 
-class DownloadQueuePanel(QFrame):
+class DownloadQueuePanel(QWidget):
     cancelItemRequested = Signal(str)
     cancelAllRequested = Signal()
     pauseToggled = Signal(bool)
@@ -177,25 +197,23 @@ class DownloadQueuePanel(QFrame):
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.setObjectName("panel")
         self._cards: dict[str, QueueItemWidget] = {}
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(9)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(10)
 
         header = QHBoxLayout()
-        title = QLabel("Download Queue")
-        title.setObjectName("sectionTitle")
+        header.setSpacing(8)
+        title = SubtitleLabel("Download Queue")
         header.addWidget(title)
         header.addStretch()
-        self.pause_button = QPushButton("⏸ Pause")
+        self.pause_button = PushButton(FluentIcon.PAUSE, "Pause")
         self.pause_button.setToolTip("หยุดหลังรายการปัจจุบัน (ปลอดภัยต่อไฟล์)")
         self.pause_button.clicked.connect(self._toggle_pause)
-        self.cancel_all_button = QPushButton("⛔ Cancel All")
-        self.cancel_all_button.setObjectName("danger")
+        self.cancel_all_button = PushButton(FluentIcon.CANCEL, "Cancel All")
         self.cancel_all_button.clicked.connect(self.cancelAllRequested.emit)
-        self.open_folder_button = QPushButton("📂 Open Folder")
+        self.open_folder_button = PushButton(FluentIcon.FOLDER, "Open Folder")
         self.open_folder_button.clicked.connect(self.openOutputRequested.emit)
         header.addWidget(self.pause_button)
         header.addWidget(self.cancel_all_button)
@@ -203,16 +221,18 @@ class DownloadQueuePanel(QFrame):
         layout.addLayout(header)
 
         overall_row = QHBoxLayout()
-        self.overall_label = QLabel("ความคืบหน้ารวม · 0 / 0")
-        self.overall_label.setObjectName("hint")
-        self.overall_bar = QProgressBar()
-        self.overall_bar.setObjectName("overall")
+        overall_row.setSpacing(10)
+        self.overall_label = CaptionLabel("ความคืบหน้ารวม · 0 / 0")
+        self.overall_label.setTextColor(MUTED, MUTED)
+        self.overall_bar = ProgressBar()
+        self.overall_bar.setFixedHeight(6)
         self.overall_bar.setMaximum(100)
+        self.overall_bar.setCustomBarColor(SUCCESS, SUCCESS)
         overall_row.addWidget(self.overall_label)
         overall_row.addWidget(self.overall_bar, 1)
         layout.addLayout(overall_row)
 
-        self.scroll = QScrollArea()
+        self.scroll = SmoothScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.container = QWidget()
@@ -223,8 +243,10 @@ class DownloadQueuePanel(QFrame):
         self.scroll.setWidget(self.container)
         layout.addWidget(self.scroll)
 
-        self.empty_label = QLabel("ยังไม่มีรายการในคิว — เพิ่ม URL ด้านบนเพื่อเริ่มดาวน์โหลด")
-        self.empty_label.setObjectName("hint")
+        self.empty_label = CaptionLabel(
+            "ยังไม่มีรายการในคิว — เพิ่ม URL ด้านบนเพื่อเริ่มดาวน์โหลด"
+        )
+        self.empty_label.setTextColor(MUTED, MUTED)
         self.empty_label.setAlignment(Qt.AlignCenter)
         self.cards_layout.insertWidget(0, self.empty_label)
 
@@ -250,7 +272,6 @@ class DownloadQueuePanel(QFrame):
     def set_overall(self, done: int, total: int, message: str = "") -> None:
         percent = int(done / total * 100) if total else 0
         self.overall_bar.setValue(percent)
-        self.overall_bar.setFormat(f"{percent}%")
         text = f"ความคืบหน้ารวม · {done} / {total}"
         if message:
             text += f" · {message}"

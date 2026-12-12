@@ -5,20 +5,29 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QUrl, Qt, Slot
-from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
+from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWidgets import (
-    QFrame,
+    QApplication,
+    QDialog,
     QHBoxLayout,
     QLabel,
     QMainWindow,
-    QMessageBox,
-    QPushButton,
     QSplitter,
     QStatusBar,
     QSystemTrayIcon,
-    QTabWidget,
     QVBoxLayout,
     QWidget,
+)
+from qfluentwidgets import (
+    CardWidget,
+    CaptionLabel,
+    FluentIcon,
+    MessageBox,
+    PrimaryPushButton,
+    PushButton,
+    SubtitleLabel,
+    TabWidget,
+    TitleLabel,
 )
 
 from config.settings import Settings
@@ -30,16 +39,24 @@ from ui.download_queue import DownloadQueuePanel
 from ui.history_panel import HistoryPanel
 from ui.icons import make_app_icon
 from ui.settings_dialog import SettingsDialog
+from ui.theme import DANGER, MUTED, SUCCESS, apply_theme
 from ui.url_input import UrlInputPanel
 from utils.logger import get_logger
 from workers.download_worker import DownloadWorker
 
 logger = get_logger()
 
+_NOTICE_STYLES = {
+    "info": ("#9ccfff", "#19232f", "#2b4a6b"),
+    "warning": ("#f2d07a", "#2a2318", "#5b4a24"),
+    "error": ("#ffb3b3", "#2c1c1e", "#6b2b2f"),
+}
+
 
 class MainWindow(QMainWindow):
     def __init__(self, settings: Settings | None = None, parent=None) -> None:
         super().__init__(parent)
+        apply_theme(QApplication.instance())
         self.settings = settings or Settings.load()
         self.setWindowTitle("YouTube Audio Downloader")
         self.setMinimumSize(1080, 700)
@@ -71,54 +88,64 @@ class MainWindow(QMainWindow):
     # UI construction
     def _build_ui(self) -> None:
         central = QWidget()
+        central.setObjectName("appRoot")
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
-        root.setContentsMargins(16, 12, 16, 10)
-        root.setSpacing(10)
+        root.setContentsMargins(18, 14, 18, 10)
+        root.setSpacing(12)
 
         # header
-        header = QFrame()
-        header.setObjectName("panel")
+        header = CardWidget()
+        header.setBorderRadius(12)
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(14, 10, 14, 10)
+        header_layout.setContentsMargins(18, 14, 18, 14)
+        header_layout.setSpacing(14)
         icon_label = QLabel()
         icon_label.setPixmap(make_app_icon(52))
+        icon_label.setFixedSize(52, 52)
         header_layout.addWidget(icon_label)
         titles = QVBoxLayout()
-        title = QLabel("YouTube Audio Downloader")
+        titles.setSpacing(2)
+        title = TitleLabel("YouTube Audio Downloader")
         title.setObjectName("appTitle")
-        subtitle = QLabel("ดาวน์โหลดเสียงเป็น MP3 แบบหลายรายการ · รองรับเฉพาะเนื้อหาที่อนุญาต")
-        subtitle.setObjectName("appSubtitle")
+        title.setStyleSheet("font-size: 24px; font-weight: 600;")
+        subtitle = CaptionLabel(
+            "ดาวน์โหลดเสียงเป็น MP3 แบบหลายรายการ · รองรับเฉพาะเนื้อหาที่อนุญาต"
+        )
+        subtitle.setTextColor(MUTED, MUTED)
+        subtitle.setWordWrap(True)
+        subtitle.setMaximumWidth(620)
         titles.addWidget(title)
         titles.addWidget(subtitle)
-        header_layout.addLayout(titles)
-        header_layout.addStretch()
-        self.ffmpeg_badge = QLabel()
+        header_layout.addLayout(titles, 1)
+        self.ffmpeg_badge = CaptionLabel()
+        self.ffmpeg_badge.setObjectName("ffmpegBadge")
         self._update_ffmpeg_badge()
         header_layout.addWidget(self.ffmpeg_badge)
-        settings_button = QPushButton("⚙ Settings")
+        settings_button = PushButton(FluentIcon.SETTING, "Settings")
         settings_button.clicked.connect(self.open_settings)
         header_layout.addWidget(settings_button)
         root.addWidget(header)
 
         self.notice_label = QLabel("")
-        self.notice_label.setObjectName("noticeInfo")
-        self.notice_label.setMinimumHeight(20)
+        self.notice_label.setObjectName("noticeBar")
+        self.notice_label.setWordWrap(True)
+        self.notice_label.setVisible(False)
         root.addWidget(self.notice_label)
 
         # Two-column workspace: URLs + download controls on the left,
         # queue/history on the right.
         splitter = QSplitter(Qt.Horizontal)
         splitter.setChildrenCollapsible(False)
+        splitter.setHandleWidth(12)
 
         left = QWidget()
-        left.setMinimumWidth(360)
+        left.setMinimumWidth(380)
         left_layout = QVBoxLayout(left)
-        left_layout.setContentsMargins(0, 0, 8, 0)
-        left_layout.setSpacing(9)
+        left_layout.setContentsMargins(0, 0, 4, 0)
+        left_layout.setSpacing(10)
 
-        left_title = QLabel("1 · ใส่ลิงก์และเริ่มดาวน์โหลด")
-        left_title.setObjectName("sectionTitle")
+        left_title = SubtitleLabel("1 · ใส่ลิงก์และเริ่มดาวน์โหลด")
         left_layout.addWidget(left_title)
 
         self.url_panel = UrlInputPanel(self.queue)
@@ -126,24 +153,26 @@ class MainWindow(QMainWindow):
         left_layout.addWidget(self.url_panel)
 
         actions = QHBoxLayout()
-        actions.setSpacing(8)
-        self.single_button = QPushButton("▶ Download Single")
+        actions.setSpacing(10)
+        self.single_button = PrimaryPushButton(FluentIcon.PLAY, "Download Single")
         self.single_button.setObjectName("primary")
+        self.single_button.setMinimumHeight(38)
         self.single_button.setToolTip("ใช้ได้เมื่อมี URL เพียง 1 รายการ")
         self.single_button.clicked.connect(lambda: self.start_download(single=True))
-        self.all_button = QPushButton("⏬ Download All")
+        self.all_button = PushButton(FluentIcon.DOWNLOAD, "Download All")
         self.all_button.setObjectName("success")
+        self.all_button.setMinimumHeight(38)
         self.all_button.setToolTip("ดาวน์โหลดทุก URL ตามลำดับคิว")
         self.all_button.clicked.connect(lambda: self.start_download(single=False))
         actions.addWidget(self.single_button, 1)
         actions.addWidget(self.all_button, 1)
         left_layout.addLayout(actions)
 
-        self.left_hint = QLabel(
+        self.left_hint = CaptionLabel(
             "ปุ่ม Download Single จะเป็นสีฟ้าและกดได้เมื่อมีลิงก์เดียว\n"
             "หากมีหลายลิงก์จะจางและกดไม่ได้ ให้ใช้ Download All แทน"
         )
-        self.left_hint.setObjectName("hint")
+        self.left_hint.setTextColor(MUTED, MUTED)
         self.left_hint.setWordWrap(True)
         left_layout.addWidget(self.left_hint)
         left_layout.addStretch()
@@ -152,32 +181,32 @@ class MainWindow(QMainWindow):
         right = QWidget()
         right.setMinimumWidth(430)
         right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(8, 0, 0, 0)
-        right_layout.setSpacing(9)
+        right_layout.setContentsMargins(4, 0, 0, 0)
+        right_layout.setSpacing(10)
 
-        right_title = QLabel("2 · ติดตามสถานะและประวัติ")
-        right_title.setObjectName("sectionTitle")
+        right_title = SubtitleLabel("2 · ติดตามสถานะและประวัติ")
         right_layout.addWidget(right_title)
 
-        self.tabs = QTabWidget()
+        self.tabs = TabWidget()
         self.queue_panel = DownloadQueuePanel()
         self.queue_panel.cancelItemRequested.connect(self.cancel_item)
         self.queue_panel.cancelAllRequested.connect(self.cancel_all)
         self.queue_panel.pauseToggled.connect(self.set_paused)
         self.queue_panel.openOutputRequested.connect(self.open_output_folder)
         self.history_panel = HistoryPanel(self.history)
-        self.tabs.addTab(self.queue_panel, "Download Queue")
-        self.tabs.addTab(self.history_panel, "History")
+        self.tabs.addTab(self.queue_panel, "Download Queue", FluentIcon.DOWNLOAD)
+        self.tabs.addTab(self.history_panel, "History", FluentIcon.HISTORY)
         right_layout.addWidget(self.tabs, 1)
         splitter.addWidget(right)
 
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
-        splitter.setSizes([440, 760])
+        splitter.setSizes([460, 760])
         self.main_splitter = splitter
         root.addWidget(splitter, 1)
 
         self.status = QStatusBar()
+        self.status.setSizeGripEnabled(False)
         self.setStatusBar(self.status)
         self.status.showMessage(f"Output: {self.settings.output_dir}")
 
@@ -189,23 +218,28 @@ class MainWindow(QMainWindow):
 
     def _update_ffmpeg_badge(self) -> None:
         if self.ffmpeg_path:
-            self.ffmpeg_badge.setObjectName("badgeOk")
-            self.ffmpeg_badge.setText("● FFmpeg พร้อมใช้งาน")
+            self.ffmpeg_badge.setText("● FFmpeg")
+            self.ffmpeg_badge.setTextColor(SUCCESS, SUCCESS)
+            self.ffmpeg_badge.setToolTip("FFmpeg พร้อมใช้งาน")
         else:
-            self.ffmpeg_badge.setObjectName("badgeBad")
             self.ffmpeg_badge.setText("● ไม่พบ FFmpeg")
-        self.ffmpeg_badge.style().unpolish(self.ffmpeg_badge)
-        self.ffmpeg_badge.style().polish(self.ffmpeg_badge)
+            self.ffmpeg_badge.setTextColor(DANGER, DANGER)
+            self.ffmpeg_badge.setToolTip(
+                "ไม่พบ FFmpeg กรุณาติดตั้งหรือระบุตำแหน่งใน Settings"
+            )
 
     # ------------------------------------------------------------------
     # notifications / actions
     def _notify(self, message: str, level: str = "info") -> None:
-        self.notice_label.setText(message)
-        self.notice_label.setObjectName(
-            f"notice{level.capitalize()}" if level in {"info", "warning", "error"} else "noticeInfo"
+        foreground, background, border = _NOTICE_STYLES.get(
+            level, _NOTICE_STYLES["info"]
         )
-        self.notice_label.style().unpolish(self.notice_label)
-        self.notice_label.style().polish(self.notice_label)
+        self.notice_label.setStyleSheet(
+            f"color:{foreground}; background:{background}; border:1px solid {border};"
+            "border-radius:6px; padding:8px 12px; font-size:12px;"
+        )
+        self.notice_label.setText(message)
+        self.notice_label.setVisible(bool(message))
         self.status.showMessage(message)
 
     @Slot()
@@ -474,14 +508,14 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     def closeEvent(self, event) -> None:  # noqa: ANN001 - Qt event
         if self._worker and self._worker.isRunning():
-            answer = QMessageBox.question(
-                self,
+            box = MessageBox(
                 "ยืนยันการปิด",
                 "กำลังดาวน์โหลดอยู่ ต้องการยกเลิกและปิดโปรแกรมหรือไม่?",
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
+                self,
             )
-            if answer != QMessageBox.Yes:
+            box.yesButton.setText("ปิดโปรแกรม")
+            box.cancelButton.setText("ยกเลิก")
+            if box.exec() != QDialog.Accepted:
                 event.ignore()
                 return
             self._worker.cancel_all()

@@ -48,6 +48,7 @@ def test_worker_processes_items_in_order(qtbot, tmp_path):
 
     with qtbot.waitSignal(worker.sig_batch_done, timeout=10000):
         worker.start()
+    worker.wait(5000)
 
     assert finished == [item.id for item in items]
 
@@ -65,6 +66,7 @@ def test_worker_cancels_target_item(qtbot, tmp_path):
 
     with qtbot.waitSignal(worker.sig_batch_done, timeout=10000):
         worker.start()
+    worker.wait(5000)
 
     assert cancelled == [items[0].id]
     assert finished == [items[1].id, items[2].id]
@@ -85,6 +87,7 @@ def test_cancel_while_paused_does_not_hang_worker(qtbot, tmp_path):
 
     with qtbot.waitSignal(worker.sig_batch_done, timeout=5000):
         pass
+    worker.wait(5000)
 
     assert set(cancelled) == {item.id for item in items}
 
@@ -102,5 +105,6 @@ def test_cancel_all_while_paused_finishes(qtbot, tmp_path):
 
     with qtbot.waitSignal(worker.sig_batch_done, timeout=5000):
         pass
+    worker.wait(5000)
 
     assert set(cancelled) == {item.id for item in items}

@@ -2,26 +2,14 @@
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from config.settings import Settings
 from ui.main_window import MainWindow
+from ui.theme import apply_theme
 from utils.logger import setup_logger
-
-
-def resource_path(relative: str) -> Path:
-    """Resolve resources both from source and from a PyInstaller bundle."""
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-    return base / relative
-
-
-def load_stylesheet(app: QApplication) -> None:
-    qss = resource_path("styles/dark_theme.qss")
-    if qss.exists():
-        app.setStyleSheet(qss.read_text(encoding="utf-8"))
 
 
 def main() -> int:
@@ -35,7 +23,7 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("YouTube Audio Downloader")
     app.setOrganizationName("LocalTools")
-    load_stylesheet(app)
+    apply_theme(app)
 
     try:
         settings = Settings.load()

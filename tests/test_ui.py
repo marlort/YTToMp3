@@ -127,6 +127,56 @@ def test_two_column_workspace_layout(qtbot, tmp_path):
     assert not window.single_button.isEnabled()
 
 
+def test_fluent_design_widgets_and_dark_theme(qtbot, tmp_path):
+    from qfluentwidgets import (
+        CardWidget,
+        PrimaryPushButton,
+        PushButton as FluentPushButton,
+        TabWidget,
+        isDarkTheme,
+    )
+
+    window = make_window(qtbot, tmp_path)
+    assert isDarkTheme()
+    assert isinstance(window.single_button, PrimaryPushButton)
+    assert isinstance(window.all_button, FluentPushButton)
+    assert isinstance(window.tabs, TabWidget)
+    assert isinstance(window.url_panel, CardWidget)
+
+
+def test_settings_dialog_uses_fluent_controls(qtbot, tmp_path, monkeypatch):
+    from config.settings import Settings
+    from ui.settings_dialog import SettingsDialog
+
+    settings = Settings(
+        output_dir=str(tmp_path / "out"),
+        history_path=str(tmp_path / "history.json"),
+        quality=192,
+    )
+    monkeypatch.setattr(
+        Settings, "save", lambda self, path=None: tmp_path / "settings.json"
+    )
+
+    host = QtWidgets.QWidget()
+    qtbot.addWidget(host)
+    host.resize(900, 700)
+    host.show()
+
+    dialog = SettingsDialog(settings, host)
+    qtbot.addWidget(dialog)
+    assert dialog.quality_combo.count() == 4
+    assert dialog.quality_combo.currentData() == 192
+
+    dialog.quality_combo.setCurrentIndex(dialog.quality_combo.findData(320))
+    dialog.output_edit.setText(str(tmp_path / "out2"))
+    dialog.notify_check.setChecked(False)
+    dialog.apply_settings()
+
+    assert settings.quality == 320
+    assert settings.notifications is False
+    assert settings.output_dir == str(tmp_path / "out2")
+
+
 def test_single_url_enables_both_download_buttons(qtbot, tmp_path):
     window = make_window(qtbot, tmp_path)
     assert not window.single_button.isEnabled()

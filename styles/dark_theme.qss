@@ -1,116 +1,38 @@
-/* Dark theme - YouTube Audio Downloader */
-QWidget {
-    background: #10131b;
-    color: #e8ebf5;
-    font-family: "Segoe UI", "Noto Sans Thai", sans-serif;
-    font-size: 13px;
-}
+/* Shell styling for plain Qt containers.
+   Fluent widgets (qfluentwidgets) bring their own dark styles, so this file
+   only covers containers that Qt paints itself. */
 
-QMainWindow, QDialog { background: #0d1017; }
+QMainWindow, QDialog { background: #202020; }
+QWidget#appRoot { background: #202020; }
 
-QFrame#panel, QFrame#urlRow, QFrame#queueCard {
-    background: #191d29;
-    border: 1px solid #282d3d;
-    border-radius: 12px;
-}
-QFrame#urlRow { padding: 6px; }
-QFrame#urlRow[invalid="true"] { border: 1px solid #e5484d; background: #241a20; }
+QSplitter::handle { background: transparent; }
+QSplitter::handle:hover { background: #2a2a2a; }
 
-QLabel#appTitle { font-size: 21px; font-weight: 700; color: #ffffff; }
-QLabel#appSubtitle { font-size: 12px; color: #8b93a7; }
-QLabel#sectionTitle { font-size: 15px; font-weight: 700; color: #f4f6ff; }
-QLabel#hint { color: #8b93a7; font-size: 12px; }
-QLabel#badgeOk { color: #00d2a8; font-weight: 600; }
-QLabel#badgeBad { color: #ff6b6b; font-weight: 600; }
-QLabel#noticeInfo { color: #7fb3ff; }
-QLabel#noticeWarning { color: #ffc371; }
-QLabel#noticeError { color: #ff7676; }
+QStatusBar { background: #1c1c1c; color: #a6a6a6; border-top: 1px solid #2d2d2d; }
+QStatusBar::item { border: none; }
 
-QLabel[status="Waiting"] { color: #9aa3bb; }
-QLabel[status="Fetching Information"] { color: #7fb3ff; }
-QLabel[status="Downloading"] { color: #00d2a8; }
-QLabel[status="Converting"] { color: #c792ea; }
-QLabel[status="Completed"] { color: #4ade80; }
-QLabel[status="Failed"] { color: #ff6b6b; }
-QLabel[status="Cancelled"] { color: #ffc371; }
+QScrollArea { background: transparent; border: none; }
+QScrollArea > QWidget > QWidget { background: transparent; }
 
-QLineEdit {
-    background: #11151f;
-    border: 1px solid #303648;
+/* Fluent pages/stacked containers do not paint a background themselves, so
+   they would otherwise fall back to the light Qt palette. */
+QStackedWidget { background: transparent; }
+DownloadQueuePanel, HistoryPanel { background: transparent; }
+
+QFrame#urlRow {
+    background: #272727;
+    border: 1px solid #353535;
     border-radius: 8px;
-    padding: 9px 11px;
-    selection-background-color: #5b4bd6;
 }
-QLineEdit:focus { border: 1px solid #7c6cff; }
-QLineEdit[invalid="true"] { border: 1px solid #e5484d; }
-
-QPushButton {
-    background: #242a3a;
-    color: #e8ebf5;
-    border: 1px solid #343b50;
-    border-radius: 8px;
-    padding: 9px 15px;
-    font-weight: 600;
+QFrame#urlRow[invalid="true"] {
+    background: #2c1e1f;
+    border: 1px solid #c42b1c;
 }
-QPushButton:hover:!disabled { background: #2e364b; border-color: #4b5573; }
-QPushButton:pressed:!disabled { background: #39425c; }
-QPushButton:disabled { background: #1b1f2a; color: #5b6276; border-color: #242936; }
 
-QPushButton#primary { background: #2f7cf6; border-color: #4a92ff; color: white; }
-QPushButton#primary:hover:!disabled { background: #3d8bff; border-color: #6aa6ff; }
-QPushButton#primary:pressed:!disabled { background: #2569d6; }
-QPushButton#success { background: #009e7f; border-color: #00d2a8; color: white; }
-QPushButton#success:hover:!disabled { background: #00b894; }
-/* Disabled download buttons stay visibly grey/faded instead of coloured. */
-QPushButton#primary:disabled, QPushButton#success:disabled {
-    background: #222632;
-    border-color: #2d3341;
-    color: #626b7e;
+QToolTip {
+    background: #2b2b2b;
+    color: #ffffff;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    padding: 6px 8px;
 }
-QPushButton#danger { background: #40222a; border-color: #7b3541; color: #ff9b9b; }
-QPushButton#danger:hover:!disabled { background: #522832; }
-QPushButton#iconButton { padding: 6px; min-width: 30px; max-width: 30px; font-size: 15px; }
-
-QProgressBar {
-    background: #11151f;
-    border: 1px solid #2c3242;
-    border-radius: 7px;
-    height: 18px;
-    text-align: center;
-    color: #e8ebf5;
-    font-size: 11px;
-}
-QProgressBar::chunk { background: #2f7cf6; border-radius: 6px; }
-QProgressBar#overall::chunk { background: #00d2a8; }
-
-QTabWidget::pane { border: 1px solid #282d3d; border-radius: 10px; background: #141822; top: -1px; }
-QTabBar::tab {
-    background: #171b26; color: #8b93a7; padding: 9px 18px;
-    border-top-left-radius: 8px; border-top-right-radius: 8px;
-}
-QTabBar::tab:selected { background: #232838; color: #ffffff; font-weight: 700; }
-
-QScrollArea { border: none; background: transparent; }
-QScrollBar:vertical { background: #10131b; width: 10px; margin: 2px; }
-QScrollBar::handle:vertical { background: #3a4157; border-radius: 5px; min-height: 28px; }
-QScrollBar::handle:vertical:hover { background: #4c5573; }
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
-
-QTableWidget {
-    background: #141822; alternate-background-color: #181d28;
-    gridline-color: #282d3d; border: 1px solid #282d3d; border-radius: 10px;
-    selection-background-color: #33406b;
-}
-QHeaderView::section { background: #202637; color: #b9c1d6; border: none; padding: 8px; font-weight: 600; }
-
-QCheckBox { spacing: 8px; }
-QCheckBox::indicator { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #3b4359; background: #11151f; }
-QCheckBox::indicator:checked { background: #6c5ce7; border-color: #7c6cff; }
-
-QComboBox {
-    background: #11151f; border: 1px solid #303648; border-radius: 8px; padding: 8px 10px;
-}
-QComboBox QAbstractItemView { background: #1b2030; border: 1px solid #303648; selection-background-color: #5b4bd6; }
-
-QStatusBar { background: #0d1017; color: #8b93a7; }
-QToolTip { background: #222838; color: #e8ebf5; border: 1px solid #3b4359; padding: 5px; }

@@ -6,4 +6,7 @@ dist/
 *.spec
 logs/*.log
 logs/*.txt
+logs/*.py
+logs/*.png
+logs/*.json
 output/*.mp3
